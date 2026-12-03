@@ -14,12 +14,13 @@ use Symfony\Component\Security\Http\Event\LoginSuccessEvent;
  * Records the last login of local users authenticated through OpenID (`requires_local_user`),
  * as RozierAuthenticator does for password logins: OpenIdAuthenticator does not know the User entity.
  */
-final class OpenIdLastLoginSubscriber implements EventSubscriberInterface
+final readonly class OpenIdLastLoginSubscriber implements EventSubscriberInterface
 {
-    public function __construct(private readonly ManagerRegistry $managerRegistry)
+    public function __construct(private ManagerRegistry $managerRegistry)
     {
     }
 
+    #[\Override]
     public static function getSubscribedEvents(): array
     {
         return [
