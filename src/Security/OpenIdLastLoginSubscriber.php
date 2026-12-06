@@ -20,7 +20,6 @@ final readonly class OpenIdLastLoginSubscriber implements EventSubscriberInterfa
     {
     }
 
-    #[\Override]
     public static function getSubscribedEvents(): array
     {
         return [
