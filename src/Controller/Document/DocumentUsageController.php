@@ -44,9 +44,13 @@ final class DocumentUsageController extends AbstractController
                 fn (NodesSourcesDocuments $usage) => $this->isGranted(NodeVoter::READ, $usage->getNodeSource()->getNode())
             ),
             'attributes' => $document->getAttributeDocuments()
-                ->map(fn (AttributeDocuments $attributeDocument) => $attributeDocument->getAttribute()),
+                ->map(function (AttributeDocuments $attributeDocument) {
+                    return $attributeDocument->getAttribute();
+                }),
             'tags' => $document->getTagTranslations()
-                ->map(fn (TagTranslationDocuments $tagTranslationDocuments) => $tagTranslationDocuments->getTagTranslation()->getTag()),
+                ->map(function (TagTranslationDocuments $tagTranslationDocuments) {
+                    return $tagTranslationDocuments->getTagTranslation()->getTag();
+                }),
         ]);
     }
 }
