@@ -15,6 +15,7 @@ use Symfony\Component\Form\Extension\Core\Type\HiddenType;
 use Symfony\Component\Form\FormInterface;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
+use Symfony\Component\Routing\Exception\ResourceNotFoundException;
 use Symfony\Component\Validator\Constraints\NotBlank;
 use Symfony\Component\Validator\Constraints\NotNull;
 use Symfony\Contracts\Translation\TranslatorInterface;
@@ -38,13 +39,8 @@ final class DocumentArchiveController extends AbstractController
         $this->denyAccessUnlessGranted('ROLE_ACCESS_DOCUMENTS');
 
         $documentsIds = $request->get('documents', []);
-
-        if (is_string($documentsIds)) {
-            $documentsIds = json_decode($documentsIds, true, flags: JSON_THROW_ON_ERROR);
-        }
-
         if (!is_array($documentsIds) || count($documentsIds) <= 0) {
-            throw $this->createNotFoundException('No selected documents to download.');
+            throw new ResourceNotFoundException('No selected documents to download.');
         }
 
         /** @var array<Document> $documents */
@@ -55,7 +51,7 @@ final class DocumentArchiveController extends AbstractController
             ]);
 
         if (0 === count($documents)) {
-            throw $this->createNotFoundException();
+            throw new ResourceNotFoundException();
         }
         foreach ($documents as $document) {
             if ($document->isCustomFormAttachment()) {
@@ -85,8 +81,7 @@ final class DocumentArchiveController extends AbstractController
         $assignation['action'] = '?'.http_build_query(['documents' => $documentsIds]);
         $assignation['thumbnailFormat'] = [
             'quality' => 50,
-            'crop' => '1:1',
-            'width' => 128,
+            'fit' => '128x128',
             'sharpen' => 5,
             'inline' => false,
             'picture' => true,

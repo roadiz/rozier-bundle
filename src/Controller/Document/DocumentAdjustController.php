@@ -19,6 +19,7 @@ use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpKernel\Attribute\AsController;
+use Symfony\Component\Routing\Exception\ResourceNotFoundException;
 use Symfony\Component\Validator\Constraints\File;
 use Symfony\Contracts\EventDispatcher\EventDispatcherInterface;
 use Symfony\Contracts\Translation\TranslatorInterface;
@@ -41,10 +42,10 @@ final class DocumentAdjustController extends AbstractController
 
         $document = $this->managerRegistry->getRepository(Document::class)->find($documentId);
         if (!$document instanceof Document) {
-            throw $this->createNotFoundException();
+            throw new ResourceNotFoundException();
         }
         if (!$document->isLocal()) {
-            throw $this->createNotFoundException('Document is not local');
+            throw new ResourceNotFoundException('Document is not local');
         }
         if ($document->isCustomFormAttachment()) {
             // Custom form answer attachments also require the custom forms role.
@@ -59,9 +60,10 @@ final class DocumentAdjustController extends AbstractController
         if ($fileForm->isSubmitted() && $fileForm->isValid()) {
             $em = $this->managerRegistry->getManager();
 
+            $isAttachment = $document->isCustomFormAttachment();
             // A custom form attachment keeps no copy: it would have no link with the answer, so neither its rights nor
-            // its deletion. The raw document is then deleted with the replaced file.
-            if (null !== $document->getRawDocument() && !$document->isCustomFormAttachment()) {
+            // its deletion.
+            if (null !== $document->getRawDocument() && !$isAttachment) {
                 $cloneDocument = clone $document;
 
                 // need to remove raw document BEFORE
@@ -71,14 +73,14 @@ final class DocumentAdjustController extends AbstractController
                 $em->flush();
 
                 $cloneDocument->setRawDocument($rawDocument);
-                $oldPath = $cloneDocument->getMountPath() ?? throw new \RuntimeException('Document has no mount path.');
+                $oldPath = $cloneDocument->getMountPath();
 
                 /*
                  * Prefix document filename with unique id to avoid overriding original
                  * if already existing.
                  */
                 $cloneDocument->setFilename('original_'.uniqid().'_'.$cloneDocument);
-                $newPath = $cloneDocument->getMountPath() ?? throw new \RuntimeException('Cloned document has no mount path.');
+                $newPath = $cloneDocument->getMountPath();
 
                 $this->documentsStorage->move($oldPath, $newPath);
 
@@ -98,6 +100,11 @@ final class DocumentAdjustController extends AbstractController
                     ])]],
                 ], Response::HTTP_UNPROCESSABLE_ENTITY);
             }
+            // The raw document of an attachment is deleted with the replaced file.
+            if ($isAttachment && null !== $rawDocument = $document->getRawDocument()) {
+                $document->setRawDocument(null);
+                $em->remove($rawDocument);
+            }
             $em->flush();
 
             // Event must be dispatched AFTER flush for async concurrency matters
@@ -112,13 +119,10 @@ final class DocumentAdjustController extends AbstractController
             $msg = $this->translator->trans('document.%name%.updated', [
                 '%name%' => (string) $document,
             ]);
-            $mountPath = $document->getMountPath() ?? throw new \RuntimeException('Document has no mount path.');
 
             return new JsonResponse([
                 'message' => $msg,
-                'path' => $this->documentsStorage->publicUrl($mountPath).'?'.\random_int(10, 999),
-                'imageWidth' => $document->getImageWidth(),
-                'imageHeight' => $document->getImageHeight(),
+                'path' => $this->documentsStorage->publicUrl($document->getMountPath()).'?'.\random_int(10, 999),
             ]);
         }
 

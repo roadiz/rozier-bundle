@@ -12,14 +12,15 @@ use RZ\Roadiz\CoreBundle\Security\LogTrail;
 use RZ\Roadiz\Documents\Events\DocumentFileUpdatedEvent;
 use RZ\Roadiz\Documents\Events\DocumentUpdatedEvent;
 use RZ\Roadiz\Documents\Exceptions\DocumentTypeNotAllowedException;
-use RZ\Roadiz\RozierBundle\Form\DocumentEditType;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\Form\FormError;
 use Symfony\Component\HttpFoundation\File\Exception\FileException;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
+use Symfony\Component\Routing\Exception\ResourceNotFoundException;
 use Symfony\Contracts\EventDispatcher\EventDispatcherInterface;
 use Symfony\Contracts\Translation\TranslatorInterface;
+use Themes\Rozier\Forms\DocumentEditType;
 
 final class DocumentEditController extends AbstractController
 {
@@ -42,7 +43,7 @@ final class DocumentEditController extends AbstractController
             ->getRepository(Document::class)
             ->find($documentId);
         if (null === $document) {
-            throw $this->createNotFoundException();
+            throw new ResourceNotFoundException();
         }
         if ($document->isCustomFormAttachment()) {
             // Custom form answer attachments also require the custom forms role.
@@ -53,18 +54,11 @@ final class DocumentEditController extends AbstractController
             'referer' => $request->get('referer'),
             'document_platforms' => $this->documentPlatforms,
         ]);
-        $wasPrivate = $document->isPrivate();
         $form->handleRequest($request);
 
         if ($form->isSubmitted() && $form->isValid()) {
             try {
                 $this->managerRegistry->getManager()->flush();
-                if ($wasPrivate !== $document->isPrivate()) {
-                    $this->logTrail->publishConfirmMessage($request, $this->translator->trans(
-                        $document->isPrivate() ? 'document.%name%.made_private' : 'document.%name%.made_public',
-                        ['%name%' => (string) $document]
-                    ), $document);
-                }
                 /*
                 * Update document file
                 * if present
@@ -106,7 +100,9 @@ final class DocumentEditController extends AbstractController
                     'documentsEditPage',
                     $routeParams
                 );
-            } catch (FilesystemException|FileException $exception) {
+            } catch (FilesystemException $exception) {
+                $form->get('filename')->addError(new FormError($exception->getMessage()));
+            } catch (FileException $exception) {
                 $form->get('filename')->addError(new FormError($exception->getMessage()));
             } catch (DocumentTypeNotAllowedException $exception) {
                 $form->get('newDocument')->addError(new FormError($this->translator->trans('document.type_not_allowed', [

@@ -11,7 +11,7 @@ use RZ\Roadiz\CoreBundle\Security\RecentAuthentication;
 use Symfony\Bundle\SecurityBundle\Security;
 use Symfony\Component\HttpFoundation\RequestStack;
 use Symfony\Component\PasswordHasher\Hasher\PasswordHasherFactoryInterface;
-use Symfony\Component\RateLimiter\RateLimiterFactoryInterface;
+use Symfony\Component\RateLimiter\RateLimiterFactory;
 use Symfony\Component\Security\Core\Authentication\Token\SwitchUserToken;
 use Symfony\Contracts\Translation\TranslatorInterface;
 
@@ -27,7 +27,7 @@ final readonly class OwnCredentialsChecker
         private Security $security,
         private RequestStack $requestStack,
         private ManagerRegistry $managerRegistry,
-        private RateLimiterFactoryInterface $currentPasswordLimiter,
+        private RateLimiterFactory $currentPasswordLimiter,
         private TranslatorInterface $translator,
         private LoggerInterface $logger,
     ) {
